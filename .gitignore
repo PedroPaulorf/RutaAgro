@@ -15,3 +15,7 @@ Thumbs.db
 # Imagens pessoais fora do projeto
 /banner-linkedin.png
 /capa-linkedin-java-python-docker-cloud.png
+
+# IDE e ferramentas
+.idea/
+**/.github/modernize/

@@ -1,46 +1,73 @@
 # RutaAgro
 
-Backend Java para registrar operações agrícolas e, futuramente, sincronizar rotas e telemetria coletadas sem internet.
+API REST em Java para prestadores de serviços agrícolas organizarem clientes, propriedades, ordens de serviço, a agenda dos tratores e as horas trabalhadas.
 
-**Status:** em desenvolvimento, como projeto de aprendizado e portfólio.
+**Status:** em desenvolvimento, como projeto de aprendizado e portfólio. A primeira versão (V1) será testada com prestadores de Russas e do Vale do Jaguaribe.
 
 ## O problema
 
-A conectividade no campo pode ser intermitente. O objetivo do RutaAgro é permitir que um dispositivo registre a operação localmente e envie os dados ao servidor quando recuperar a conexão.
+Prestadores de serviços agrícolas costumam controlar clientes, agenda dos tratores e horas trabalhadas em cadernos ou mensagens soltas. O RutaAgro centraliza esse fluxo numa API simples.
+
+A V1 segue a ordem **cliente → propriedade → ordem de serviço → agendamento → horas realizadas**. Cobrança fica para uma versão futura: o foco atual é a mecânica do software, sem valores.
 
 ## Tecnologias
 
 - Java 25 e Spring Boot 4.1.2
-- Spring Data JPA / Hibernate e Jakarta Validation
+- Spring Web MVC, Spring Data JPA / Hibernate e Jakarta Validation
 - PostgreSQL e migrações Flyway
-- Maven e JUnit 5
-- SQLite: dependência preparada para a futura persistência offline
+- Maven, JUnit 5 e Spring Boot Test
+- SQLite: dependência presente, sem uso — reservada para a futura persistência offline
 
 ## Estado atual
 
-- Entidades `Tractor` e `Mission`, com identificadores UUID.
-- Relacionamento entre missão e trator.
-- Inicialização Spring Boot e configuração PostgreSQL.
-- Migração inicial das tabelas e validação do esquema pelo Hibernate.
-- Repositório de tratores e teste de carregamento do contexto.
+**Funciona:**
 
-O cadastro pela API está em construção. Ainda não há Controller disponível. Coleta de telemetria, mapas, autenticação e sincronização offline são funcionalidades planejadas.
+- **CRUD completo de tratores** em `/tractors`: cadastrar, listar, buscar por id, atualizar (modelo e status) e excluir.
+  - A exclusão é lógica (soft delete): o trator some das consultas, mas continua no banco.
+  - Trator novo começa com status `AWAITING_MISSION`.
+- **Tratamento global de erros** com respostas `ProblemDetail`:
+  - 404 para id inexistente;
+  - 400 para JSON malformado, UUID inválido ou campos obrigatórios vazios;
+  - 409 para conflito de versão (edição simultânea).
+- **20 testes passando** — controller, service, repository e contexto.
+
+**Em construção:**
+
+- **Clientes** em `/clients` (nome, telefone e CPF único): entidade, migração `V2`, DTOs, service e controller escritos; testes ainda pendentes. CPF repetido retorna 409.
+
+**Ainda não existe:** propriedades, ordens de serviço, agendamento e horas realizadas. `Mission` existe apenas como entidade.
+
+## Endpoints
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `POST` | `/tractors` | Cadastra um trator (201 + header `Location`) |
+| `GET` | `/tractors` | Lista os tratores ativos |
+| `GET` | `/tractors/{id}` | Busca um trator |
+| `PUT` | `/tractors/{id}` | Atualiza modelo e status |
+| `DELETE` | `/tractors/{id}` | Exclusão lógica (204) |
+| `POST` `GET` `PUT` `DELETE` | `/clients`, `/clients/{id}` | Mesmo padrão, para clientes (em construção) |
+
+Exemplo:
+
+```http
+POST /tractors
+Content-Type: application/json
+
+{ "model": "Massey Ferguson 275" }
+```
 
 ## Arquitetura
-
-Fluxo do backend em construção:
 
 ```text
 Cliente HTTP → Controller → Service → Repository → PostgreSQL
 ```
 
-Fluxo offline planejado:
-
-```text
-Dispositivo → SQLite → fila de sincronização → API → PostgreSQL → dashboard
-```
-
-A presença dos drivers SQLite e PostgreSQL não significa que a sincronização já esteja implementada.
+- **Controller:** recebe a requisição HTTP, valida o corpo e devolve o status certo.
+- **Service:** aplica as regras de negócio (ex.: status inicial, CPF único).
+- **Repository:** conversa com o banco via Spring Data JPA.
+- **DTOs** (`record`) separam o que a API recebe e devolve das entidades do banco.
+- Todas as entidades herdam de `BaseEntity`: id UUID, `createdAt`/`updatedAt`, `@Version` e `deleted`.
 
 ## Executar localmente
 
@@ -56,7 +83,7 @@ cd RutaAgro/rutaagro
 mvn spring-boot:run
 ```
 
-O Flyway aplica as migrações ao iniciar. O Hibernate valida as tabelas existentes. Por padrão, o servidor usa a porta 8080; enquanto os Controllers não forem implementados, acessar uma rota de negócio pode retornar 404.
+O Flyway aplica as migrações ao iniciar e o Hibernate valida as tabelas. O servidor usa a porta 8080.
 
 ## Compilar e testar
 
@@ -67,7 +94,7 @@ mvn compile
 mvn test
 ```
 
-Os testes com perfil `test` usam o banco separado `rutaagro_test`. Crie esse banco e configure as mesmas variáveis de credenciais antes de executá-los. Os testes de integração precisam do PostgreSQL disponível.
+Os testes com perfil `test` usam o banco separado `rutaagro_test`. Crie esse banco e configure as mesmas variáveis de credenciais antes de executá-los.
 
 ## Estrutura
 
@@ -77,25 +104,29 @@ RutaAgro/rutaagro/
 └── src/
     ├── main/
     │   ├── java/com/rutaagro/
+    │   │   ├── controller/
     │   │   ├── dto/
     │   │   ├── enums/
+    │   │   ├── exception/
     │   │   ├── model/
-    │   │   └── repository/
+    │   │   ├── repository/
+    │   │   └── service/
     │   └── resources/
     │       ├── application.properties
     │       └── db/migration/
     └── test/
 ```
 
-## Próximas entregas
+## Próximas entregas (V1)
 
-- [ ] Concluir DTOs, serviço e endpoints de cadastro/listagem de tratores.
-- [ ] Implementar o ciclo de vida das missões e suas regras.
-- [ ] Registrar posições e telemetria simuladas.
-- [ ] Persistir dados no dispositivo sem conexão.
-- [ ] Implementar fila, confirmação de recebimento e prevenção de duplicidade.
-- [ ] Adicionar autenticação, dashboard e mapas.
-- [ ] Documentar e demonstrar o fluxo completo offline → sincronização.
+- [x] CRUD de tratores e tratamento global de erros.
+- [ ] Clientes (falta concluir os testes).
+- [ ] Propriedades ligadas ao cliente (localização simples, sem mapas).
+- [ ] Ordens de serviço: cliente + propriedade + tipo de serviço.
+- [ ] Agendamento do trator sem conflito de horário.
+- [ ] Registro das horas realizadas na ordem.
+
+**Ideias futuras:** cobrança, persistência offline com SQLite e sincronização, telemetria, mapas, autenticação e resumo pelo WhatsApp.
 
 ## Contribuição
 

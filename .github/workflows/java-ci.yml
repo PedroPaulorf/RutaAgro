@@ -23,7 +23,7 @@ jobs:
           --health-retries 5
     defaults:
       run:
-        working-directory: RutaAgro/rutaagro
+        working-directory: rutaagro
     env:
       RUTAAGRO_DB_USERNAME: rutaagro
       RUTAAGRO_DB_PASSWORD: ci_only_password
@@ -34,6 +34,6 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-          cache-dependency-path: RutaAgro/rutaagro/pom.xml
+          cache-dependency-path: rutaagro/pom.xml
       - name: Compile and test
         run: mvn --batch-mode --no-transfer-progress verify

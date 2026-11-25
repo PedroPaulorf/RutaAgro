@@ -1,0 +1,11 @@
+CREATE TABLE tb_client (
+    id UUID PRIMARY KEY,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    version BIGINT NOT NULL DEFAULT 0,
+    deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    name VARCHAR(255) NOT NULL,
+    phone VARCHAR(20) NOT NULL,
+    cpf CHAR(11) NOT NULL,
+    CONSTRAINT uk_client_cpf UNIQUE (cpf)
+);
